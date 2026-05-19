@@ -349,6 +349,97 @@ function onWindowResize() {
     renderer.setSize(container.clientWidth, container.clientHeight);
 }
 
+// ==================== 面板折叠/展开功能 ====================
+let currentScale = 100; // 当前缩放比例
+const MIN_SCALE = 60;
+const MAX_SCALE = 140;
+
+function initPanelControls() {
+    const panel = document.getElementById('leftPanel');
+    const toggleBtn = document.getElementById('btn-toggle');
+    const closeBtn = document.getElementById('btn-close-panel');
+    const scaleDownBtn = document.getElementById('btn-scale-down');
+    const scaleUpBtn = document.getElementById('btn-scale-up');
+    const scaleLabel = document.getElementById('scaleLabel');
+
+    // 折叠/展开面板
+    function togglePanel(collapsed) {
+        if (collapsed) {
+            panel.classList.add('collapsed');
+            body.classList.remove('panel-opened');
+            body.classList.add('panel-collapsed');
+            toggleBtn.innerHTML = '▸';
+        } else {
+            panel.classList.remove('collapsed');
+            body.classList.remove('panel-collapsed');
+            body.classList.add('panel-opened');
+            toggleBtn.innerHTML = '☰';
+        }
+        
+        // 延迟触发resize，让3D画布重新适应
+        setTimeout(() => {
+            onWindowResize();
+            controls.update();
+        }, 400);
+    }
+
+    toggleBtn.addEventListener('click', () => {
+        togglePanel(!panel.classList.contains('collapsed'));
+    });
+
+    closeBtn.addEventListener('click', () => {
+        togglePanel(true);
+    });
+
+    // 点击右侧画布区域（非按钮）时，手机端自动收起面板
+    if (window.innerWidth <= 600) {
+        document.querySelector('.right-panel').addEventListener('click', (e) => {
+            if (!panel.classList.contains('collapsed')) {
+                togglePanel(true);
+            }
+        });
+    }
+
+    // 缩放控制
+    function updateScale(newScale) {
+        newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.round(newScale)));
+        currentScale = newScale;
+        scaleLabel.textContent = `${currentScale}%`;
+        applyScale(currentScale);
+    }
+
+    function applyScale(scalePercent) {
+        const scaleFactor = scalePercent / 100;
+        
+        // 缩放整个面板内容
+        const header = panel.querySelector('.panel-header');
+        const grid = panel.querySelector('.button-grid');
+        const viewSection = panel.querySelector('.view-section');
+        const clearBtn = panel.querySelector('.clear-btn');
+        
+        [header, grid, viewSection, clearBtn].forEach(el => {
+            if (el) {
+                el.style.transformOrigin = 'top left';
+                el.style.transform = `scale(${scaleFactor})`;
+            }
+        });
+        
+        // 同时缩放按钮字体大小
+        const numBtns = panel.querySelectorAll('.num-btn');
+        numBtns.forEach(btn => {
+            btn.style.fontSize = (13 * scaleFactor) + 'px';
+        });
+    }
+
+    scaleDownBtn.addEventListener('click', () => {
+        updateScale(currentScale - 10);
+    });
+
+    scaleUpBtn.addEventListener('click', () => {
+        updateScale(currentScale + 10);
+    });
+}
+
 // ==================== 初始化UI ====================
 function initUI() {
     const buttonGrid = document.getElementById('numberButtons');
@@ -379,9 +470,26 @@ function initUI() {
     
     // 窗口调整
     window.addEventListener('resize', onWindowResize);
+    
+    // 初始化面板控制
+    initPanelControls();
+    
+    // 根据设备类型更新提示文字
+    updateHintText();
+}
+
+// ==================== 更新提示文字 ====================
+function updateHintText() {
+    const hintEl = document.getElementById('hintText');
+    if (hintEl) {
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) 
+            || window.innerWidth <= 600;
+        hintEl.textContent = isMobile ? '单指旋转 | 双指缩放 | 双指平移 | 底部按钮展开面板' : '拖拽旋转 | 滚轮缩放 | 右键平移';
+    }
 }
 
 // ==================== 主程序入口 ====================
+const body = document.body;
 window.addEventListener('DOMContentLoaded', () => {
     initUI();
     initScene();
